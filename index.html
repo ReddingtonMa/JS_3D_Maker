@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JS 3D Maker</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #14161a; color: #d7dae0; font-size: 13px;
+    display: flex; flex-direction: column;
+  }
+  /* ---------- 顶栏 ---------- */
+  #header {
+    height: 48px; flex: none; display: flex; align-items: center;
+    padding: 0 12px; gap: 8px; background: #1b1e24; border-bottom: 1px solid #2a2e36;
+  }
+  #header .logo { font-weight: 700; font-size: 15px; color: #4f8ef7; margin-right: 4px; white-space: nowrap; }
+  #titleInput {
+    background: #22262e; border: 1px solid #2a2e36; color: #d7dae0;
+    border-radius: 4px; padding: 5px 8px; width: 180px; font-size: 13px;
+  }
+  #header .spacer { flex: 1; }
+  button {
+    background: #262b34; color: #d7dae0; border: 1px solid #333a45;
+    border-radius: 4px; padding: 6px 12px; cursor: pointer; font-size: 13px;
+    font-family: inherit; white-space: nowrap;
+  }
+  button:hover { background: #2f3540; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: #2f6fe0; border-color: #2f6fe0; color: #fff; }
+  button.primary:hover { background: #3b7cf0; }
+  button.small { padding: 3px 8px; font-size: 12px; }
+  /* ---------- 主体 ---------- */
+  #main { flex: 1; display: flex; min-height: 0; }
+  #left {
+    width: 430px; flex: none; display: flex; flex-direction: column;
+    background: #1b1e24; border-right: 1px solid #2a2e36; min-height: 0;
+  }
+  #tabs { display: flex; flex: none; border-bottom: 1px solid #2a2e36; }
+  #tabs .tab {
+    flex: 1; text-align: center; padding: 9px 0; cursor: pointer;
+    color: #8b919c; border-bottom: 2px solid transparent; user-select: none;
+  }
+  #tabs .tab.active { color: #4f8ef7; border-bottom-color: #4f8ef7; }
+  #collapseBtn {
+    flex: none; width: 34px; border: none; border-radius: 0; background: transparent;
+    color: #8b919c; font-size: 14px; padding: 0;
+  }
+  #collapseBtn:hover { background: #2f3540; color: #d7dae0; }
+  #left.collapsed { display: none; }
+  #expandBtn {
+    position: absolute; top: 10px; left: 10px; display: none;
+    background: rgba(27,30,36,0.85); padding: 6px 10px;
+  }
+  #expandBtn.show { display: block; }
+  .pane { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .pane.active { display: flex; }
+  /* ---------- 代码页 ---------- */
+  #codeEditor {
+    flex: 1; width: 100%; resize: none; border: none; outline: none;
+    background: #16181d; color: #c8e1ff; padding: 10px;
+    font-family: Consolas, "Courier New", monospace; font-size: 13px; line-height: 1.55;
+    tab-size: 2; white-space: pre; overflow: auto;
+  }
+  #codeBar { flex: none; display: flex; gap: 8px; padding: 8px; border-top: 1px solid #2a2e36; align-items: center; }
+  #codeBar .hint { color: #6b7280; font-size: 12px; flex: 1; }
+  /* ---------- 参数页 ---------- */
+  #paramList { flex: 1; overflow-y: auto; padding: 12px; }
+  .param-item { margin-bottom: 14px; }
+  .param-item .row1 { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .param-item .pname { color: #aeb6c2; }
+  .param-item .pval { color: #4f8ef7; font-family: Consolas, monospace; }
+  .param-item input[type=range] { width: 100%; accent-color: #4f8ef7; }
+  .param-item input[type=color] { width: 100%; height: 30px; border: 1px solid #333a45; border-radius: 4px; background: #22262e; cursor: pointer; padding: 2px; }
+  .param-empty { color: #6b7280; padding: 20px 4px; line-height: 1.8; }
+  /* ---------- 对话页 ---------- */
+  #chatLog { flex: 1; overflow-y: auto; padding: 12px; }
+  .msg { margin-bottom: 12px; max-width: 100%; }
+  .msg .who { font-size: 11px; color: #6b7280; margin-bottom: 3px; }
+  .msg .bubble {
+    background: #22262e; border: 1px solid #2a2e36; border-radius: 6px;
+    padding: 8px 10px; white-space: pre-wrap; word-break: break-word; line-height: 1.6;
+  }
+  .msg.user .bubble { background: #23304a; border-color: #2c3d5e; }
+  .msg .bubble pre {
+    background: #16181d; border: 1px solid #2a2e36; border-radius: 4px;
+    padding: 8px; margin: 6px 0; overflow-x: auto; font-size: 12px;
+    font-family: Consolas, monospace; white-space: pre; max-height: 220px; overflow-y: auto;
+  }
+  .msg .applied { color: #4ade80; font-size: 12px; margin-top: 4px; }
+  .msg .failed { color: #f87171; font-size: 12px; margin-top: 4px; }
+  #chatNotice { flex: none; padding: 8px 12px; background: #3a2c1a; color: #e8b366; font-size: 12px; display: none; line-height: 1.6; }
+  #chatInputBar { flex: none; display: flex; gap: 8px; padding: 10px; border-top: 1px solid #2a2e36; }
+  #chatInput {
+    flex: 1; resize: none; height: 62px; background: #22262e; border: 1px solid #333a45;
+    color: #d7dae0; border-radius: 4px; padding: 8px; font-family: inherit; font-size: 13px; outline: none;
+  }
+  #chatInput:focus { border-color: #4f8ef7; }
+  #chatBtnCol { display: flex; flex-direction: column; gap: 6px; }
+  /* ---------- 视口 ---------- */
+  #right { flex: 1; position: relative; min-width: 0; }
+  #viewport { position: absolute; inset: 0; }
+  #viewport canvas { display: block; }
+  #viewTools { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+  #viewTools button { background: rgba(27,30,36,0.85); }
+  #viewTools button.on { color: #4f8ef7; border-color: #4f8ef7; }
+  #viewBar {
+    position: absolute; left: 10px; bottom: 10px; display: flex; gap: 4px; flex-wrap: wrap;
+    background: rgba(27,30,36,0.85); border: 1px solid #2a2e36; border-radius: 6px; padding: 4px;
+  }
+  #viewBar button { padding: 4px 9px; font-size: 12px; border-color: transparent; background: transparent; }
+  #viewBar button:hover { background: #2f3540; }
+  /* ---------- 状态栏 ---------- */
+  #statusBar {
+    flex: none; height: 30px; display: flex; align-items: center; gap: 10px;
+    padding: 0 12px; background: #1b1e24; border-top: 1px solid #2a2e36; font-size: 12px;
+  }
+  #statusText { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #statusText.ok { color: #4ade80; }
+  #statusText.err { color: #f87171; }
+  #fixBtn { display: none; }
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-thumb { background: #333a45; border-radius: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <span class="logo">JS 3D Maker</span>
+  <input id="titleInput" type="text" value="未命名模型" title="模型名称（导出 JSON 时使用）">
+  <span class="spacer"></span>
+  <button id="importBtn" title="从 JSON 文件恢复模型">导入 JSON</button>
+  <button id="exportBtn" title="导出 代码+参数 为 JSON 文件">导出 JSON</button>
+  <button id="demoBtn" title="恢复内置示例模型">示例</button>
+  <input id="fileInput" type="file" accept=".json,application/json" style="display:none">
+</div>
+
+<div id="main">
+  <div id="left">
+    <div id="tabs">
+      <div class="tab active" data-pane="chatPane">AI 对话</div>
+      <div class="tab" data-pane="codePane">建模代码</div>
+      <div class="tab" data-pane="paramPane">参数</div>
+      <button id="collapseBtn" title="收起左侧面板">«</button>
+    </div>
+
+    <div id="chatPane" class="pane active">
+      <div id="chatNotice"></div>
+      <div id="chatLog"></div>
+      <div id="chatInputBar">
+        <textarea id="chatInput" placeholder="描述你想建的模型，或提出修改。例如：做一个带四条腿的方桌，桌面圆角，腿可以调粗细"></textarea>
+        <div id="chatBtnCol">
+          <button id="sendBtn" class="primary">发送</button>
+          <button id="stopBtn" disabled>停止</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="codePane" class="pane">
+      <textarea id="codeEditor" spellcheck="false"></textarea>
+      <div id="codeBar">
+        <span class="hint">Ctrl+Enter 运行 · 顶部 PARAMS 注释自动生成滑块</span>
+        <button id="runBtn" class="primary">运行</button>
+      </div>
+    </div>
+
+    <div id="paramPane" class="pane">
+      <div id="paramList"></div>
+    </div>
+  </div>
+
+  <div id="right">
+    <div id="viewport"></div>
+    <button id="expandBtn" title="展开左侧面板">» 面板</button>
+    <div id="viewTools">
+      <button id="fitBtn" title="缩放至完整显示模型">适配视角</button>
+      <button id="wireBtn" title="切换线框显示">线框</button>
+      <button id="spinBtn" title="自动旋转">旋转</button>
+      <button id="shotBtn" title="截取当前视角，保存为 模型名-时间.png">截图</button>
+      <button id="shotAllBtn" title="顶/底/左/右/正/背/左45°/右45° 各截一张，拼成一张汇总图下载">全视角</button>
+    </div>
+    <div id="viewBar">
+      <button data-view="top" title="顶视图（从上往下）">顶</button>
+      <button data-view="bottom" title="底视图（从下往上）">底</button>
+      <button data-view="left" title="左侧视图">左</button>
+      <button data-view="right" title="右侧视图">右</button>
+      <button data-view="front" title="正面视图">正</button>
+      <button data-view="back" title="背面视图">背</button>
+      <button data-view="left45" title="左前 45° 视图">左45°</button>
+      <button data-view="right45" title="右前 45° 视图">右45°</button>
+      <button data-view="home" title="默认斜视角">默认</button>
+    </div>
+  </div>
+</div>
+
+<div id="statusBar">
+  <span id="statusText">就绪</span>
+  <button id="fixBtn" class="small">让 AI 修复</button>
+</div>
+
+<script src="lib/three.min.js"></script>
+<script src="lib/OrbitControls.js"></script>
+
+<script>
+/*==CORE-BEGIN==*/
+/* ============================================================
+ * 核心层（无 DOM 依赖）：建模辅助 API、示例代码、编译与参数解析
+ * ============================================================ */
+
+/* 建模辅助函数：注入到用户代码的作用域，省去重复的 new THREE.Mesh 样板 */
+function makeHelpers(THREE) {
+  function material(color) {
+    if (typeof color === 'string') color = parseInt(color.replace('#', ''), 16);
+    return new THREE.MeshStandardMaterial({
+      color: (color === undefined || isNaN(color) ? 0x4f8ef7 : color),
+      roughness: 0.55, metalness: 0.15
+    });
+  }
+  function mesh(geo, color) { return new THREE.Mesh(geo, material(color)); }
+  function box(w, h, d, color) { return mesh(new THREE.BoxGeometry(w, h, d), color); }
+  function cylinder(rTop, rBottom, h, color, seg) {
+    return mesh(new THREE.CylinderGeometry(rTop, rBottom, h, seg || 32), color);
+  }
+  function sphere(r, color, seg) {
+    return mesh(new THREE.SphereGeometry(r, seg || 32, Math.max(8, Math.round((seg || 32) / 2))), color);
+  }
+  function cone(r, h, color, seg) { return mesh(new THREE.ConeGeometry(r, h, seg || 32), color); }
+  function torus(r, tubeR, color, seg, tubeSeg) {
+    return mesh(new THREE.TorusGeometry(r, tubeR, tubeSeg || 16, seg || 48), color);
+  }
+  /* points: [[x,y,z],...] 空间曲线扫掠圆管 */
+  function tube(points, radius, color, closed) {
+    var v = [];
+    for (var i = 0; i < points.length; i++) v.push(new THREE.Vector3(points[i][0], points[i][1], points[i][2]));
+    var curve = new THREE.CatmullRomCurve3(v, !!closed);
+    return mesh(new THREE.TubeGeometry(curve, Math.max(16, points.length * 8), radius, 12, !!closed), color);
+  }
+  /* points: [[x,y],...] 轮廓绕 Y 轴旋转成形（花瓶/杯体等） */
+  function lathe(points, color, seg) {
+    var v = [];
+    for (var i = 0; i < points.length; i++) v.push(new THREE.Vector2(points[i][0], points[i][1]));
+    return mesh(new THREE.LatheGeometry(v, seg || 48), color);
+  }
+  /* points: [[x,y],...] 闭合多边形沿 Z 拉伸（异形板/齿轮坯等） */
+  function extrude(points, depth, color) {
+    var shape = new THREE.Shape();
+    shape.moveTo(points[0][0], points[0][1]);
+    for (var i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+    shape.closePath();
+    return mesh(new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: false }), color);
+  }
+  function group() { return new THREE.Group(); }
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) parent.add(arguments[i]);
+    return parent;
+  }
+  function place(o, x, y, z) { o.position.set(x || 0, y || 0, z || 0); return o; }
+  /* 旋转按角度制 */
+  function rot(o, rx, ry, rz) {
+    var d = Math.PI / 180;
+    o.rotation.set((rx || 0) * d, (ry || 0) * d, (rz || 0) * d);
+    return o;
+  }
+  function scale(o, sx, sy, sz) {
+    o.scale.set(sx === undefined ? 1 : sx, sy === undefined ? sx : sy, sz === undefined ? sx : sz);
+    return o;
+  }
+  /* 颜色明暗调整：c 支持 0xRRGGBB 或 "#rrggbb"，f<1 变暗、f>1 变亮 */
+  function shade(c, f) {
+    var n = (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c) || 0;
+    function ch(x) { return Math.max(0, Math.min(255, Math.round(x * f))); }
+    return (ch((n >> 16) & 255) << 16) | (ch((n >> 8) & 255) << 8) | ch(n & 255);
+  }
+  return {
+    mesh: mesh, box: box, cylinder: cylinder, sphere: sphere, cone: cone,
+    torus: torus, tube: tube, lathe: lathe, extrude: extrude,
+    group: group, add: add, place: place, rot: rot, scale: scale, shade: shade
+  };
+}
+
+/* 内置示例：参数化圆凳 */
+var DEFAULT_CODE = [
+  '// 参数区：数值注释 // [最小:步长:最大] 说明 生成滑块；颜色注释 // [color] 说明 生成拾色器',
+  'var PARAMS = {',
+  '  color: "#c98a4b",  // [color] 模型主色',
+  '  seatRadius: 60,    // [30:1:120] 座面半径',
+  '  seatThick: 8,      // [4:1:20] 座面厚度',
+  '  legCount: 3,       // [3:1:8] 腿数量',
+  '  legHeight: 90,     // [40:1:200] 腿高度',
+  '  legRadius: 5,      // [3:0.5:12] 腿粗细',
+  '  splay: 12          // [0:1:30] 腿外撇角度',
+  '};',
+  '',
+  'function buildModel(p) {',
+  '  var g = group();',
+  '  var seat = cylinder(p.seatRadius, p.seatRadius, p.seatThick, p.color);',
+  '  place(seat, 0, p.legHeight + p.seatThick / 2, 0);',
+  '  add(g, seat);',
+  '  var legColor = shade(p.color, 0.7);   /* 主色派生深色，保持配色协调 */',
+  '  for (var i = 0; i < p.legCount; i++) {',
+  '    var a = i * Math.PI * 2 / p.legCount;',
+  '    var leg = cylinder(p.legRadius * 0.8, p.legRadius, p.legHeight, legColor, 16);',
+  '    var r = p.seatRadius * 0.7;',
+  '    place(leg, Math.cos(a) * r, p.legHeight / 2, Math.sin(a) * r);',
+  '    rot(leg, -Math.sin(a) * p.splay, 0, Math.cos(a) * p.splay);',
+  '    add(g, leg);',
+  '  }',
+  '  return g;',
+  '}'
+].join('\n');
+
+/* 编译并执行建模代码，返回 { model, params }；出错抛异常 */
+function compileModel(THREE, code) {
+  var H = makeHelpers(THREE);
+  var names = Object.keys(H);
+  var args = [THREE];
+  for (var i = 0; i < names.length; i++) args.push(H[names[i]]);
+  var body = code + '\n;return { params: (typeof PARAMS !== "undefined" && PARAMS) ? PARAMS : {},' +
+    ' build: (typeof buildModel === "function") ? buildModel : null };';
+  var factory = new Function(['THREE'].concat(names).join(','), body);
+  var api = factory.apply(null, args);
+  if (!api.build) throw new Error('未找到 buildModel(p) 函数，代码必须定义 function buildModel(p) {...}');
+  var paramsCopy = {};
+  for (var k in api.params) if (api.params.hasOwnProperty(k)) paramsCopy[k] = api.params[k];
+  var model = api.build(paramsCopy);
+  if (!model || !model.isObject3D) throw new Error('buildModel 必须返回 THREE.Group 或其他 Object3D');
+  return { model: model, params: api.params };
+}
+
+/* 从 PARAMS 块提取参数定义：
+ *   数值：key: 数字,   // [min:step:max] 说明   → 滑块
+ *   颜色：key: "#rrggbb", // [color] 说明       → 拾色器 */
+function parseParamDefs(code) {
+  var m = code.match(/var\s+PARAMS\s*=\s*\{[\s\S]*?\};/);
+  if (!m) return [];
+  var lines = m[0].split('\n');
+  var reNum = /^\s*(\w+)\s*:\s*(-?\d+(?:\.\d+)?)\s*,?\s*\/\/\s*\[(-?[\d.]+):(-?[\d.]+):(-?[\d.]+)\]\s*(.*)$/;
+  var reColor = /^\s*(\w+)\s*:\s*['"]#([0-9a-fA-F]{6})['"]\s*,?\s*\/\/\s*\[color\]\s*(.*)$/;
+  var defs = [];
+  for (var i = 0; i < lines.length; i++) {
+    var c = lines[i].match(reColor);
+    if (c) {
+      defs.push({ key: c[1], value: '#' + c[2].toLowerCase(), type: 'color', label: c[3].trim() || c[1] });
+      continue;
+    }
+    var t = lines[i].match(reNum);
+    if (t) defs.push({
+      key: t[1], value: parseFloat(t[2]), type: 'number',
+      min: parseFloat(t[3]), step: parseFloat(t[4]), max: parseFloat(t[5]),
+      label: t[6].trim() || t[1]
+    });
+  }
+  return defs;
+}
+
+/* 把 PARAMS 块中某参数的值替换为新值（数值或带引号颜色，保留注释）。value 需自带引号（颜色时） */
+function setParamValue(code, key, value) {
+  var m = code.match(/var\s+PARAMS\s*=\s*\{[\s\S]*?\};/);
+  if (!m) return code;
+  var re = new RegExp('(\\b' + key + '\\s*:\\s*)(-?\\d+(?:\\.\\d+)?|"[^"]*"|\'[^\']*\')');
+  var newBlock = m[0].replace(re, '$1' + value);
+  return code.replace(m[0], newBlock);
+}
+/*==CORE-END==*/
+</script>
+
+<script>
+/* ============================================================
+ * 应用层：视口、编辑器、参数滑块、AI 对话、JSON 导入导出
+ * ============================================================ */
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+  var editor = $('codeEditor'), chatLog = $('chatLog'), chatInput = $('chatInput');
+  var statusText = $('statusText'), fixBtn = $('fixBtn');
+  var STORE_KEY = 'js3d_maker_v1';
+
+  /* ---------------- 状态 ---------------- */
+  var state = {
+    title: '未命名模型',
+    history: [],          // AI 对话历史 {role, content}
+    aiConfig: null,       // /api/config 结果
+    busy: false,
+    xhr: null,
+    lastError: null,
+    wireframe: false,
+    spin: false
+  };
+
+  /* ---------------- 三维视口 ---------------- */
+  var viewport = $('viewport');
+  var renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(window.devicePixelRatio || 1);
+  viewport.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x14161a);
+  var camera = new THREE.PerspectiveCamera(50, 1, 0.1, 20000);
+  camera.position.set(220, 180, 260);
+
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x30343c, 0.9));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.85);
+  sun.position.set(180, 320, 220);
+  scene.add(sun);
+  var fill = new THREE.DirectionalLight(0x8899bb, 0.3);
+  fill.position.set(-200, 120, -180);
+  scene.add(fill);
+
+  var grid = new THREE.GridHelper(600, 60, 0x3a4150, 0x232730);
+  scene.add(grid);
+  var axes = new THREE.AxesHelper(60);
+  scene.add(axes);
+
+  var currentModel = null;
+
+  function resize() {
+    var w = viewport.clientWidth, h = viewport.clientHeight;
+    if (w < 1 || h < 1) return;
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  function disposeModel(obj) {
+    obj.traverse(function (n) {
+      if (n.geometry) n.geometry.dispose();
+      if (n.material) {
+        if (Object.prototype.toString.call(n.material) === '[object Array]') {
+          for (var i = 0; i < n.material.length; i++) n.material[i].dispose();
+        } else n.material.dispose();
+      }
+    });
+  }
+
+  /* 标准视角方向（Y 轴向上；正=+Z 前，右=+X）。
+   * 顶/底带 0.002 微小偏移避开正上/正下奇点，视觉上仍是顶/底视图，
+   * 从而全程不改 camera.up，所有视角的拖拽旋转行为与默认视角完全一致。 */
+  var VIEW_DIRS = {
+    top:    [0, 1, 0.002],
+    bottom: [0, -1, 0.002],
+    left:   [-1, 0, 0],
+    right:  [1, 0, 0],
+    front:  [0, 0, 1],
+    back:   [0, 0, -1],
+    left45: [-Math.SQRT1_2, 0.55, Math.SQRT1_2],
+    right45: [Math.SQRT1_2, 0.55, Math.SQRT1_2],
+    home:   [0.8, 0.65, 1]
+  };
+
+  /* 按方向切换视角并适配模型大小；name 缺省为默认斜视角 */
+  function setView(name) {
+    if (!currentModel) return;
+    var boxB = new THREE.Box3().setFromObject(currentModel);
+    if (boxB.isEmpty()) return;
+    var center = boxB.getCenter(new THREE.Vector3());
+    var size = boxB.getSize(new THREE.Vector3());
+    var maxDim = Math.max(size.x, size.y, size.z, 1);
+    var dist = maxDim * 1.9;
+    var d = VIEW_DIRS[name] || VIEW_DIRS.home;
+    var dir = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+    camera.up.set(0, 1, 0);   /* 统一 up，保证各视角旋转手感一致 */
+    controls.target.copy(center);
+    camera.position.copy(center).add(dir.multiplyScalar(dist));
+    camera.near = maxDim / 1000;
+    camera.far = maxDim * 100;
+    camera.updateProjectionMatrix();
+    controls.update();
+  }
+
+  function fitView() { setView('home'); }
+
+  function applyWireframe() {
+    if (!currentModel) return;
+    currentModel.traverse(function (n) {
+      if (n.material && n.material.wireframe !== undefined) n.material.wireframe = state.wireframe;
+    });
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    if (state.spin && currentModel) currentModel.rotation.y += 0.006;
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  /* ---------------- 运行代码 ---------------- */
+  function setStatus(text, cls) {
+    statusText.textContent = text;
+    statusText.className = cls || '';
+  }
+
+  function runCode(fit) {
+    var code = editor.value;
+    try {
+      var result = compileModel(THREE, code);
+      if (currentModel) { scene.remove(currentModel); disposeModel(currentModel); }
+      currentModel = result.model;
+      scene.add(currentModel);
+      applyWireframe();
+      if (fit) fitView();
+      renderParams(parseParamDefs(code));
+      state.lastError = null;
+      fixBtn.style.display = 'none';
+      var count = 0;
+      currentModel.traverse(function (n) { if (n.isMesh) count++; });
+      setStatus('运行成功：' + count + ' 个网格', 'ok');
+      saveSoon();
+      return true;
+    } catch (e) {
+      state.lastError = e;
+      setStatus('运行出错：' + e.message, 'err');
+      fixBtn.style.display = (state.aiConfig && state.aiConfig.hasKey) ? '' : 'none';
+      return false;
+    }
+  }
+
+  /* ---------------- 参数控件（数值滑块 / 颜色拾取器） ---------------- */
+  var paramTimer = null;
+  function renderParams(defs) {
+    var list = $('paramList');
+    list.innerHTML = '';
+    if (!defs.length) {
+      var tip = document.createElement('div');
+      tip.className = 'param-empty';
+      tip.textContent = '没有可调参数。在代码顶部按此格式声明即可自动生成控件：\n\nvar PARAMS = {\n  width: 40,        // [10:1:100] 宽度\n  color: "#4f8ef7"  // [color] 颜色\n};';
+      tip.style.whiteSpace = 'pre-wrap';
+      list.appendChild(tip);
+      return;
+    }
+    for (var i = 0; i < defs.length; i++) {
+      (function (d) {
+        var item = document.createElement('div');
+        item.className = 'param-item';
+        var row = document.createElement('div');
+        row.className = 'row1';
+        var name = document.createElement('span');
+        name.className = 'pname';
+        name.textContent = d.label + '（' + d.key + '）';
+        var val = document.createElement('span');
+        val.className = 'pval';
+        val.textContent = d.value;
+        row.appendChild(name); row.appendChild(val);
+        var control = document.createElement('input');
+        if (d.type === 'color') {
+          control.type = 'color';
+          control.className = 'pcolor';
+          control.value = d.value;
+          control.addEventListener('input', function () {
+            val.textContent = control.value;
+            editor.value = setParamValue(editor.value, d.key, '"' + control.value + '"');
+            if (paramTimer) clearTimeout(paramTimer);
+            paramTimer = setTimeout(function () { runCode(false); }, 200);
+          });
+        } else {
+          control.type = 'range';
+          control.min = d.min; control.max = d.max; control.step = d.step; control.value = d.value;
+          control.addEventListener('input', function () {
+            val.textContent = control.value;
+            editor.value = setParamValue(editor.value, d.key, control.value);
+            if (paramTimer) clearTimeout(paramTimer);
+            paramTimer = setTimeout(function () { runCode(false); }, 200);
+          });
+        }
+        item.appendChild(row); item.appendChild(control);
+        list.appendChild(item);
+      })(defs[i]);
+    }
+  }
+
+  /* ---------------- JSON 导入导出 ---------------- */
+  function exportJSON() {
+    var payload = {
+      format: 'js3d-maker/v1',
+      title: $('titleInput').value || '未命名模型',
+      code: editor.value,
+      params: parseParamDefs(editor.value).reduce(function (acc, d) { acc[d.key] = d.value; return acc; }, {}),
+      savedAt: new Date().toISOString()
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (payload.title || 'model') + '.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    setStatus('已导出 JSON', 'ok');
+  }
+
+  function importJSON(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        if (typeof data.code !== 'string' || !data.code) throw new Error('缺少 code 字段');
+        editor.value = data.code;
+        if (data.title) { $('titleInput').value = data.title; state.title = data.title; }
+        var ok = runCode(true);
+        if (ok) setStatus('已导入：' + (data.title || file.name), 'ok');
+      } catch (e) {
+        setStatus('导入失败：' + e.message, 'err');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  /* ---------------- AI 对话 ---------------- */
+  var SYSTEM_PROMPT = [
+    '你是一个参数化 3D 建模助手，为浏览器内 Three.js(r147) 环境编写建模代码。',
+    '',
+    '## 输出要求',
+    '- 每次回复必须包含且仅包含一个 ```js 代码块，内为完整可运行代码（不是片段/差量）。',
+    '- 代码块外用简短中文说明思路，不要长篇大论。',
+    '- 只用 ES5 语法：var、function，禁止 let/const/箭头函数/模板字符串/解构/class。',
+    '- 禁止 fetch/import/require/异步/定时器/随机数（模型必须可复现）。',
+    '',
+    '## 代码结构约定',
+    '1. 顶部声明参数对象，数值参数带滑块注释（最小:步长:最大 + 中文说明），颜色参数用 "#rrggbb" 字符串带 [color] 注释：',
+    'var PARAMS = {',
+    '  color: "#4f8ef7",  // [color] 模型主色',
+    '  width: 40,  // [10:1:100] 宽度',
+    '  height: 20  // [5:1:80] 高度',
+    '};',
+    '2. 定义 function buildModel(p) { ... return g; }，用 p.xxx 读取参数，返回 THREE.Group。',
+    '3. 所有可调尺寸都应进 PARAMS。若用户提到颜色，应提供 color 颜色参数并用 p.color 传给几何函数；' +
+    '需要同色系深色/浅色时用 shade(p.color, 0.7) 派生（f<1 变暗，f>1 变亮）。',
+    '',
+    '## 可用辅助函数（已注入作用域，直接用）',
+    '- box(w,h,d,color) 长方体；cylinder(rTop,rBottom,h,color,seg) 圆柱/圆台；sphere(r,color) 球；',
+    '  cone(r,h,color) 圆锥；torus(r,tubeR,color) 圆环',
+    '- tube([[x,y,z],...],radius,color,closed) 曲线圆管；lathe([[x,y],...],color,seg) 旋转体；',
+    '  extrude([[x,y],...],depth,color) 多边形拉伸',
+    '- mesh(geometry,color) 包装任意 THREE 几何体；group() 建组；add(parent,child1,child2,...) 添加',
+    '- place(o,x,y,z) 平移；rot(o,rx,ry,rz) 旋转（角度制）；scale(o,sx,sy,sz) 缩放',
+    '- 完整 THREE 命名空间可用（BoxGeometry/SphereGeometry/LatheGeometry/Shape/Vector3 等 r147 API）。',
+    '',
+    '## 建模规范',
+    '- 单位毫米，Y 轴向上，模型底面贴 y=0，整体居中于原点附近。',
+    '- 无布尔运算（不能挖孔/切割），用拼接、环形阵列、旋转体等技巧表达形状。',
+    '- 代码控制在 150 行内，循环阵列优先于逐个手写。',
+    '- 修改需求时基于用户给的当前代码改，保留无关部分与参数注释格式。'
+  ].join('\n');
+
+  function scrollChat() { chatLog.scrollTop = chatLog.scrollHeight; }
+
+  function addMsgEl(role) {
+    var wrap = document.createElement('div');
+    wrap.className = 'msg ' + role;
+    var who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = role === 'user' ? '我' : 'AI';
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    wrap.appendChild(who); wrap.appendChild(bubble);
+    chatLog.appendChild(wrap);
+    scrollChat();
+    return { wrap: wrap, bubble: bubble };
+  }
+
+  /* 渲染消息文本：``` 代码块转 pre，其余纯文本（textContent，杜绝注入） */
+  function renderBubble(bubble, text) {
+    bubble.innerHTML = '';
+    var parts = text.split(/```(?:js|javascript)?\n?/);
+    for (var i = 0; i < parts.length; i++) {
+      if (!parts[i]) continue;
+      if (i % 2 === 1) {
+        var pre = document.createElement('pre');
+        pre.textContent = parts[i].replace(/\s+$/, '');
+        bubble.appendChild(pre);
+      } else {
+        var span = document.createElement('span');
+        span.textContent = parts[i];
+        bubble.appendChild(span);
+      }
+    }
+  }
+
+  function extractCode(text) {
+    var re = /```(?:js|javascript)?\n([\s\S]*?)```/g;
+    var m, last = null;
+    while ((m = re.exec(text)) !== null) last = m[1];
+    return last;
+  }
+
+  function setBusy(busy) {
+    state.busy = busy;
+    $('sendBtn').disabled = busy;
+    $('stopBtn').disabled = !busy;
+    chatInput.disabled = busy;
+  }
+
+  function sendToAI(displayText) {
+    if (state.busy) return;
+    if (!state.aiConfig || !state.aiConfig.hasKey) {
+      setStatus('AI 未配置：请复制 .env.example 为 .env 填写后重启服务', 'err');
+      return;
+    }
+    var currentCode = editor.value;
+    addMsgEl('user').bubble.textContent = displayText;
+    state.history.push({ role: 'user', content: displayText });
+
+    var msgs = [{ role: 'system', content: SYSTEM_PROMPT }];
+    var hist = state.history.slice(-13, -1);   // 最近 6 轮
+    for (var i = 0; i < hist.length; i++) msgs.push(hist[i]);
+    msgs.push({
+      role: 'user',
+      content: '【当前模型代码】\n```js\n' + currentCode + '\n```\n\n【需求】' + displayText
+    });
+
+    var aiMsg = addMsgEl('assistant');
+    aiMsg.bubble.textContent = '思考中…';
+    var full = '';
+    var sseBuf = '';
+    var gotAny = false;
+
+    function consumeChunk(chunkText) {
+      sseBuf += chunkText;
+      var lines = sseBuf.split('\n');
+      sseBuf = lines.pop();
+      for (var j = 0; j < lines.length; j++) {
+        var line = lines[j].trim();
+        if (line.indexOf('data:') !== 0) continue;
+        var data = line.slice(5).trim();
+        if (data === '[DONE]') continue;
+        try {
+          var obj = JSON.parse(data);
+          if (obj.error) throw new Error(obj.error.message || JSON.stringify(obj.error));
+          var delta = obj.choices && obj.choices[0] && obj.choices[0].delta;
+          if (delta && delta.content) {
+            full += delta.content;
+            gotAny = true;
+            renderBubble(aiMsg.bubble, full);
+            scrollChat();
+          }
+        } catch (e) {
+          if (e.message && e.message.indexOf('JSON') < 0) throw e;
+        }
+      }
+    }
+
+    var xhr = new XMLHttpRequest();
+    state.xhr = xhr;
+    var seen = 0;
+    xhr.open('POST', '/api/chat');
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.onprogress = function () {
+      var t = xhr.responseText.slice(seen);
+      seen = xhr.responseText.length;
+      try { consumeChunk(t); } catch (e) { fail(e.message); xhr.abort(); }
+    };
+    xhr.onload = function () {
+      state.xhr = null;
+      setBusy(false);
+      if (xhr.status !== 200) {
+        var msg = '请求失败（HTTP ' + xhr.status + '）';
+        try { msg = JSON.parse(xhr.responseText).error || msg; } catch (e) {}
+        fail(msg);
+        return;
+      }
+      if (!gotAny) { fail('未收到有效回复内容'); return; }
+      finish();
+    };
+    xhr.onerror = function () { state.xhr = null; setBusy(false); fail('网络错误：无法连接本地服务'); };
+    xhr.onabort = function () {
+      state.xhr = null; setBusy(false);
+      if (full) finish(); else aiMsg.bubble.textContent = '（已停止）';
+    };
+
+    function fail(msg) {
+      var note = document.createElement('div');
+      note.className = 'failed';
+      note.textContent = '✘ ' + msg;
+      aiMsg.wrap.appendChild(note);
+      setStatus('AI 请求失败：' + msg, 'err');
+      scrollChat();
+    }
+
+    function finish() {
+      /* 历史里省略代码全文，当前代码每轮都会重新附带，省 token */
+      state.history.push({ role: 'assistant', content: full.replace(/```[\s\S]*?```/g, '[代码见当前模型]') });
+      var code = extractCode(full);
+      if (!code) {
+        var note = document.createElement('div');
+        note.className = 'failed';
+        note.textContent = '回复中没有 js 代码块，未改动模型';
+        aiMsg.wrap.appendChild(note);
+        saveSoon();
+        return;
+      }
+      editor.value = code;
+      var ok = runCode(true);
+      var note2 = document.createElement('div');
+      note2.className = ok ? 'applied' : 'failed';
+      note2.textContent = ok ? '✔ 已应用新代码并渲染' : '✘ 代码已应用但运行出错：' + (state.lastError ? state.lastError.message : '');
+      aiMsg.wrap.appendChild(note2);
+      saveSoon();
+      scrollChat();
+    }
+
+    setBusy(true);
+    setStatus('AI 生成中…');
+    xhr.send(JSON.stringify({ messages: msgs }));
+  }
+
+  /* ---------------- 本地持久化 ---------------- */
+  var saveTimer = null;
+  function saveSoon() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({
+          title: $('titleInput').value,
+          code: editor.value,
+          history: state.history.slice(-24)
+        }));
+      } catch (e) {}
+    }, 500);
+  }
+
+  function restore() {
+    var raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch (e) {}
+    if (raw) {
+      try {
+        var data = JSON.parse(raw);
+        if (data.code) {
+          editor.value = data.code;
+          $('titleInput').value = data.title || '未命名模型';
+          state.history = data.history || [];
+          for (var i = 0; i < state.history.length; i++) {
+            var h = state.history[i];
+            var el = addMsgEl(h.role);
+            if (h.role === 'assistant') renderBubble(el.bubble, h.content);
+            else el.bubble.textContent = h.content;
+          }
+          return;
+        }
+      } catch (e) {}
+    }
+    editor.value = DEFAULT_CODE;
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  var tabs = document.querySelectorAll('#tabs .tab');
+  for (var t = 0; t < tabs.length; t++) {
+    (function (tab) {
+      tab.addEventListener('click', function () {
+        for (var j = 0; j < tabs.length; j++) {
+          tabs[j].className = 'tab' + (tabs[j] === tab ? ' active' : '');
+          $(tabs[j].getAttribute('data-pane')).className =
+            'pane' + (tabs[j] === tab ? ' active' : '');
+        }
+        resize();
+      });
+    })(tabs[t]);
+  }
+
+  $('runBtn').addEventListener('click', function () { runCode(true); });
+  editor.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      var s = editor.selectionStart, epos = editor.selectionEnd;
+      editor.value = editor.value.slice(0, s) + '  ' + editor.value.slice(epos);
+      editor.selectionStart = editor.selectionEnd = s + 2;
+    }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runCode(true); }
+  });
+  editor.addEventListener('input', saveSoon);
+  $('titleInput').addEventListener('input', saveSoon);
+
+  $('exportBtn').addEventListener('click', exportJSON);
+  $('importBtn').addEventListener('click', function () { $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function () {
+    if (this.files && this.files[0]) importJSON(this.files[0]);
+    this.value = '';
+  });
+  $('demoBtn').addEventListener('click', function () {
+    editor.value = DEFAULT_CODE;
+    $('titleInput').value = '参数化圆凳';
+    runCode(true);
+  });
+
+  $('sendBtn').addEventListener('click', function () {
+    var text = chatInput.value.trim();
+    if (!text) return;
+    chatInput.value = '';
+    sendToAI(text);
+  });
+  chatInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      $('sendBtn').click();
+    }
+  });
+  $('stopBtn').addEventListener('click', function () { if (state.xhr) state.xhr.abort(); });
+  fixBtn.addEventListener('click', function () {
+    if (!state.lastError) return;
+    sendToAI('代码运行报错，请修复后输出完整代码。错误信息：' + state.lastError.message);
+  });
+
+  $('fitBtn').addEventListener('click', fitView);
+
+  /* 左侧面板收起/展开 */
+  function setLeftCollapsed(collapsed) {
+    $('left').className = collapsed ? 'collapsed' : '';
+    $('expandBtn').className = collapsed ? 'show' : '';
+    resize();
+  }
+  $('collapseBtn').addEventListener('click', function () { setLeftCollapsed(true); });
+  $('expandBtn').addEventListener('click', function () { setLeftCollapsed(false); });
+  var viewBtns = document.querySelectorAll('#viewBar button');
+  for (var vb = 0; vb < viewBtns.length; vb++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.spin) {   /* 切标准视角时停自动旋转，保证方位准确 */
+          state.spin = false;
+          $('spinBtn').className = '';
+          if (currentModel) currentModel.rotation.y = 0;
+        }
+        setView(btn.getAttribute('data-view'));
+      });
+    })(viewBtns[vb]);
+  }
+  $('wireBtn').addEventListener('click', function () {
+    state.wireframe = !state.wireframe;
+    this.className = state.wireframe ? 'on' : '';
+    applyWireframe();
+  });
+  $('spinBtn').addEventListener('click', function () {
+    state.spin = !state.spin;
+    this.className = state.spin ? 'on' : '';
+    if (!state.spin && currentModel) currentModel.rotation.y = 0;
+  });
+  /* ---------------- 截图 ---------------- */
+  /* 文件名：模型名-YYYYMMDD-HHMMSS */
+  function shotName(suffix) {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    var stamp = d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
+      '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+    return ($('titleInput').value || 'model') + '-' + stamp + (suffix || '') + '.png';
+  }
+
+  function downloadCanvas(canvas, filename) {
+    var a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = filename;
+    a.click();
+  }
+
+  $('shotBtn').addEventListener('click', function () {
+    renderer.render(scene, camera);
+    downloadCanvas(renderer.domElement, shotName(''));
+    setStatus('已保存当前视角截图', 'ok');
+  });
+
+  /* 全视角截图：8 个标准视角各渲一张，拼成 4列×2行 带标签汇总图。
+   * captureAllViews(done) 完成后回调汇总 canvas，供按钮下载与 API 桥接共用。 */
+  var ALL_SHOT_VIEWS = [
+    ['top', '顶视图'], ['bottom', '底视图'], ['left', '左视图'], ['right', '右视图'],
+    ['front', '正视图'], ['back', '背视图'], ['left45', '左45°'], ['right45', '右45°']
+  ];
+  var capturing = false;
+
+  function captureAllViews(done) {
+    if (!currentModel || capturing) return;
+    capturing = true;
+    /* 记住当前相机状态，截完恢复 */
+    var savedPos = camera.position.clone();
+    var savedUp = camera.up.clone();
+    var savedTarget = controls.target.clone();
+    var wasSpin = state.spin;
+    if (wasSpin) { state.spin = false; currentModel.rotation.y = 0; }
+
+    var src = renderer.domElement;
+    var cellW = src.width, cellH = src.height;
+    var labelH = Math.max(28, Math.round(cellH * 0.045));
+    var cols = 4, rows = 2;
+    var sheet = document.createElement('canvas');
+    sheet.width = cellW * cols;
+    sheet.height = (cellH + labelH) * rows;
+    var ctx2 = sheet.getContext('2d');
+    ctx2.fillStyle = '#14161a';
+    ctx2.fillRect(0, 0, sheet.width, sheet.height);
+    ctx2.font = Math.round(labelH * 0.62) + 'px "Microsoft YaHei", sans-serif';
+    ctx2.textBaseline = 'middle';
+
+    var i = 0;
+    function nextShot() {
+      if (i >= ALL_SHOT_VIEWS.length) {
+        /* 恢复原视角 */
+        camera.up.copy(savedUp);
+        camera.position.copy(savedPos);
+        controls.target.copy(savedTarget);
+        camera.updateProjectionMatrix();
+        controls.update();
+        renderer.render(scene, camera);
+        if (wasSpin) state.spin = true;
+        capturing = false;
+        done(sheet);
+        return;
+      }
+      var v = ALL_SHOT_VIEWS[i];
+      setView(v[0]);
+      renderer.render(scene, camera);
+      var col = i % cols, row = Math.floor(i / cols);
+      var x = col * cellW, y = row * (cellH + labelH);
+      ctx2.drawImage(src, x, y);
+      ctx2.fillStyle = '#1b1e24';
+      ctx2.fillRect(x, y + cellH, cellW, labelH);
+      ctx2.fillStyle = '#aeb6c2';
+      ctx2.fillText(v[1], x + 10, y + cellH + labelH / 2);
+      i++;
+      /* 让出主线程，避免连续渲染卡 UI */
+      setTimeout(nextShot, 30);
+    }
+    setStatus('正在截取 8 个视角…');
+    nextShot();
+  }
+
+  $('shotAllBtn').addEventListener('click', function () {
+    if (!currentModel) { setStatus('没有模型可截图', 'err'); return; }
+    var btn = this;
+    btn.disabled = true;
+    captureAllViews(function (sheet) {
+      downloadCanvas(sheet, shotName('-全视角'));
+      btn.disabled = false;
+      setStatus('已保存 8 视角汇总截图', 'ok');
+    });
+  });
+
+  /* ---------------- API 桥接：领取服务端命令并执行 ---------------- */
+  function bridgeReply(id, ok, data, error) {
+    var x = new XMLHttpRequest();
+    x.open('POST', '/api/bridge/result');
+    x.setRequestHeader('Content-Type', 'application/json');
+    x.send(JSON.stringify({ id: id, ok: ok, data: data || null, error: error || null }));
+  }
+
+  function execBridgeCommand(cmd) {
+    try {
+      if (cmd.action === 'getModel') {
+        bridgeReply(cmd.id, true, {
+          title: $('titleInput').value || 'model',
+          code: editor.value,
+          params: parseParamDefs(editor.value).reduce(function (a, d) { a[d.key] = d.value; return a; }, {})
+        });
+      } else if (cmd.action === 'loadModel') {
+        editor.value = cmd.code;
+        if (cmd.title) $('titleInput').value = cmd.title;
+        var ok = runCode(true);
+        if (!ok) return bridgeReply(cmd.id, false, null, '代码运行出错：' + (state.lastError ? state.lastError.message : '未知'));
+        var count = 0;
+        currentModel.traverse(function (n) { if (n.isMesh) count++; });
+        bridgeReply(cmd.id, true, { meshes: count });
+      } else if (cmd.action === 'screenshot') {
+        if (!currentModel) return bridgeReply(cmd.id, false, null, '页面当前没有模型');
+        if (cmd.view === 'all') {
+          captureAllViews(function (canvas) {
+            bridgeReply(cmd.id, true, { title: $('titleInput').value || 'model', png: canvas.toDataURL('image/png') });
+          });
+        } else {
+          renderer.render(scene, camera);
+          bridgeReply(cmd.id, true, {
+            title: $('titleInput').value || 'model',
+            png: renderer.domElement.toDataURL('image/png')
+          });
+        }
+      } else {
+        bridgeReply(cmd.id, false, null, '未知命令：' + cmd.action);
+      }
+    } catch (e) {
+      bridgeReply(cmd.id, false, null, e.message);
+    }
+  }
+
+  function bridgePoll() {
+    var x = new XMLHttpRequest();
+    x.open('GET', '/api/bridge/poll');
+    x.timeout = 30000;
+    x.onload = function () {
+      try {
+        var cmd = JSON.parse(x.responseText);
+        if (cmd && cmd.id) execBridgeCommand(cmd);
+      } catch (e) {}
+      setTimeout(bridgePoll, 50);
+    };
+    x.onerror = function () { setTimeout(bridgePoll, 3000); };
+    x.ontimeout = function () { setTimeout(bridgePoll, 50); };
+    x.send();
+  }
+
+  /* ---------------- 启动 ---------------- */
+  function checkConfig() {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/config');
+    xhr.onload = function () {
+      try { state.aiConfig = JSON.parse(xhr.responseText); } catch (e) { state.aiConfig = null; }
+      var notice = $('chatNotice');
+      if (!state.aiConfig || !state.aiConfig.hasKey) {
+        notice.style.display = 'block';
+        notice.textContent = 'AI 未配置：把 .env.example 复制为 .env，填入 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL 后重启服务。建模、参数、JSON 功能不受影响。';
+      } else {
+        notice.style.display = 'none';
+      }
+    };
+    xhr.onerror = function () {
+      var notice = $('chatNotice');
+      notice.style.display = 'block';
+      notice.textContent = '未检测到本地服务：请通过 node server.js 启动后访问 http://127.0.0.1:3000（直接双击打开 HTML 时 AI 与配置检测不可用）。';
+    };
+    xhr.send();
+  }
+
+  /* 调试接口：供自动化测试/控制台检查相机状态与切换视角 */
+  window.__js3d = {
+    camera: camera,
+    controls: controls,
+    setView: setView,
+    getUp: function () { return camera.up.toArray(); },
+    getPos: function () { return camera.position.toArray(); }
+  };
+
+  restore();
+  resize();
+  runCode(true);
+  animate();
+  checkConfig();
+  bridgePoll();
+})();
+</script>
+</body>
+</html>
