@@ -75,6 +75,12 @@
   .param-item .pval { color: #4f8ef7; font-family: Consolas, monospace; }
   .param-item input[type=range] { width: 100%; accent-color: #4f8ef7; }
   .param-item input[type=color] { width: 100%; height: 30px; border: 1px solid #333a45; border-radius: 4px; background: #22262e; cursor: pointer; padding: 2px; }
+  .param-item.previewing { border: 1px dashed #e8b366; border-radius: 6px; padding: 6px 8px; margin: -7px -9px 7px; }
+  .pval.preview-val { color: #e8b366; }
+  .preview-bar { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .preview-hint { flex: 1; color: #e8b366; font-size: 12px; }
+  .pv-ok { background: #2f6fe0; border-color: #2f6fe0; color: #fff; }
+  .pv-ok:hover { background: #3b7cf0; }
   .param-empty { color: #6b7280; padding: 20px 4px; line-height: 1.8; }
   /* ---------- 对话页 ---------- */
   #chatLog { flex: 1; overflow-y: auto; padding: 12px; }
@@ -499,8 +505,9 @@ function setParamValue(code, key, value) {
     statusText.className = cls || '';
   }
 
-  function runCode(fit) {
-    var code = editor.value;
+  /* 编译并渲染指定代码。commit=true 时同步刷新参数面板并持久化；
+   * 预览模式（commit=false）只换画面，不改代码编辑器、不存档 */
+  function applyCode(code, commit, fit) {
     try {
       var result = compileModel(THREE, code);
       if (currentModel) { scene.remove(currentModel); disposeModel(currentModel); }
@@ -508,13 +515,15 @@ function setParamValue(code, key, value) {
       scene.add(currentModel);
       applyWireframe();
       if (fit) fitView();
-      renderParams(parseParamDefs(code));
       state.lastError = null;
       fixBtn.style.display = 'none';
       var count = 0;
       currentModel.traverse(function (n) { if (n.isMesh) count++; });
-      setStatus('运行成功：' + count + ' 个网格', 'ok');
-      saveSoon();
+      if (commit) {
+        renderParams(parseParamDefs(code));
+        setStatus('运行成功：' + count + ' 个网格', 'ok');
+        saveSoon();
+      }
       return true;
     } catch (e) {
       state.lastError = e;
@@ -524,11 +533,33 @@ function setParamValue(code, key, value) {
     }
   }
 
+  function runCode(fit) { return applyCode(editor.value, true, fit); }
+
   /* ---------------- 参数控件（数值滑块 / 颜色拾取器） ---------------- */
   var paramTimer = null;
+  var colorPreview = null;   /* 颜色预览中的状态：{key, origValue, snapshotCode} */
+
+  function exitColorPreview(commit) {
+    if (!colorPreview) return;
+    var cp = colorPreview;
+    colorPreview = null;
+    if (commit) {
+      editor.value = cp.snapshotCode;      /* 预览中最后一次拖动的新代码正式生效 */
+      renderParams(parseParamDefs(cp.snapshotCode));
+      setStatus('颜色已确认', 'ok');
+      saveSoon();
+    } else {
+      editor.value = cp.origCode;
+      applyCode(cp.origCode, false, false); /* 丢弃预览，恢复原模型 */
+      renderParams(parseParamDefs(cp.origCode));
+      setStatus('已取消，恢复原颜色');
+    }
+  }
+
   function renderParams(defs) {
     var list = $('paramList');
     list.innerHTML = '';
+    colorPreview = null;
     if (!defs.length) {
       var tip = document.createElement('div');
       tip.className = 'param-empty';
@@ -555,17 +586,25 @@ function setParamValue(code, key, value) {
           control.type = 'color';
           control.className = 'pcolor';
           control.value = d.value;
+          /* 拖动拾色器：只预览渲染，不改代码；确认才最终生效 */
           control.addEventListener('input', function () {
             val.textContent = control.value;
-            editor.value = setParamValue(editor.value, d.key, '"' + control.value + '"');
+            if (!colorPreview || colorPreview.key !== d.key) {
+              colorPreview = { key: d.key, origCode: editor.value, origValue: d.value };
+            }
+            colorPreview.snapshotCode = setParamValue(colorPreview.origCode, d.key, '"' + control.value + '"');
             if (paramTimer) clearTimeout(paramTimer);
-            paramTimer = setTimeout(function () { runCode(false); }, 200);
+            paramTimer = setTimeout(function () { applyCode(colorPreview.snapshotCode, false, false); }, 120);
+            /* 预览态提示 + 确认/取消按钮 */
+            item.className = 'param-item previewing';
+            ensurePreviewBar(item, val);
           });
         } else {
           control.type = 'range';
           control.min = d.min; control.max = d.max; control.step = d.step; control.value = d.value;
           control.addEventListener('input', function () {
             val.textContent = control.value;
+            exitColorPreview(false);   /* 动其他滑块前先结束未完成的颜色预览 */
             editor.value = setParamValue(editor.value, d.key, control.value);
             if (paramTimer) clearTimeout(paramTimer);
             paramTimer = setTimeout(function () { runCode(false); }, 200);
@@ -575,6 +614,31 @@ function setParamValue(code, key, value) {
         list.appendChild(item);
       })(defs[i]);
     }
+  }
+
+  /* 颜色预览时浮出的确认/取消条 */
+  function ensurePreviewBar(item, valEl) {
+    if (item.querySelector('.preview-bar')) { valEl.className = 'pval preview-val'; return; }
+    var bar = document.createElement('div');
+    bar.className = 'preview-bar';
+    var hint = document.createElement('span');
+    hint.className = 'preview-hint';
+    hint.textContent = '预览中…';
+    var okBtn = document.createElement('button');
+    okBtn.className = 'small pv-ok';
+    okBtn.textContent = '确认';
+    var noBtn = document.createElement('button');
+    noBtn.className = 'small pv-no';
+    noBtn.textContent = '取消';
+    okBtn.addEventListener('click', function () {
+      var snapshot = colorPreview && colorPreview.snapshotCode;
+      exitColorPreview(true);
+      if (snapshot) applyCode(snapshot, false, false);
+    });
+    noBtn.addEventListener('click', function () { exitColorPreview(false); });
+    valEl.className = 'pval preview-val';
+    bar.appendChild(hint); bar.appendChild(okBtn); bar.appendChild(noBtn);
+    item.appendChild(bar);
   }
 
   /* ---------------- JSON 导入导出 ---------------- */
@@ -825,6 +889,13 @@ function setParamValue(code, key, value) {
     }, 500);
   }
 
+  /* 旧版内置示例（无 color 参数，座面硬编码 0xc98a4b）→ 自动升级到新版默认代码 */
+  function isLegacyDefault(code) {
+    return code.indexOf('seatRadius: 60') >= 0 &&
+      code.indexOf('0xc98a4b') >= 0 &&
+      code.indexOf('[color]') < 0;
+  }
+
   function restore() {
     var raw = null;
     try { raw = localStorage.getItem(STORE_KEY); } catch (e) {}
@@ -832,6 +903,7 @@ function setParamValue(code, key, value) {
       try {
         var data = JSON.parse(raw);
         if (data.code) {
+          if (isLegacyDefault(data.code)) data.code = DEFAULT_CODE;   /* 未改动过的旧示例自动升级，用户自己的代码不动 */
           editor.value = data.code;
           $('titleInput').value = data.title || '未命名模型';
           state.history = data.history || [];
