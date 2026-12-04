@@ -9,7 +9,8 @@ dist/
 !.env.example
 
 # 测试/临时产物
-_chk_*.js
+_chk*.js
+_tmp/
 *.log
 
 # 系统与编辑器

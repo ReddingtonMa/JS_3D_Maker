@@ -288,28 +288,28 @@ function makeHelpers(THREE) {
   };
 }
 
-/* 内置示例：参数化圆凳 */
+/* 内置示例：参数化圆凳（座面/腿 独立配色） */
 var DEFAULT_CODE = [
   '// 参数区：数值注释 // [最小:步长:最大] 说明 生成滑块；颜色注释 // [color] 说明 生成拾色器',
   'var PARAMS = {',
-  '  color: "#c98a4b",  // [color] 模型主色',
-  '  seatRadius: 60,    // [30:1:120] 座面半径',
-  '  seatThick: 8,      // [4:1:20] 座面厚度',
-  '  legCount: 3,       // [3:1:8] 腿数量',
-  '  legHeight: 90,     // [40:1:200] 腿高度',
-  '  legRadius: 5,      // [3:0.5:12] 腿粗细',
-  '  splay: 12          // [0:1:30] 腿外撇角度',
+  '  seatColor: "#c98a4b",   // [color] 座面颜色',
+  '  legColor: "#8a5a2b",    // [color] 腿颜色',
+  '  seatRadius: 60,         // [30:1:120] 座面半径',
+  '  seatThick: 8,           // [4:1:20] 座面厚度',
+  '  legCount: 3,            // [3:1:8] 腿数量',
+  '  legHeight: 90,          // [40:1:200] 腿高度',
+  '  legRadius: 5,           // [3:0.5:12] 腿粗细',
+  '  splay: 12               // [0:1:30] 腿外撇角度',
   '};',
   '',
   'function buildModel(p) {',
   '  var g = group();',
-  '  var seat = cylinder(p.seatRadius, p.seatRadius, p.seatThick, p.color);',
+  '  var seat = cylinder(p.seatRadius, p.seatRadius, p.seatThick, p.seatColor);',
   '  place(seat, 0, p.legHeight + p.seatThick / 2, 0);',
   '  add(g, seat);',
-  '  var legColor = shade(p.color, 0.7);   /* 主色派生深色，保持配色协调 */',
   '  for (var i = 0; i < p.legCount; i++) {',
   '    var a = i * Math.PI * 2 / p.legCount;',
-  '    var leg = cylinder(p.legRadius * 0.8, p.legRadius, p.legHeight, legColor, 16);',
+  '    var leg = cylinder(p.legRadius * 0.8, p.legRadius, p.legHeight, p.legColor, 16);',
   '    var r = p.seatRadius * 0.7;',
   '    place(leg, Math.cos(a) * r, p.legHeight / 2, Math.sin(a) * r);',
   '    rot(leg, -Math.sin(a) * p.splay, 0, Math.cos(a) * p.splay);',
@@ -689,13 +689,14 @@ function setParamValue(code, key, value) {
     '## 代码结构约定',
     '1. 顶部声明参数对象，数值参数带滑块注释（最小:步长:最大 + 中文说明），颜色参数用 "#rrggbb" 字符串带 [color] 注释：',
     'var PARAMS = {',
-    '  color: "#4f8ef7",  // [color] 模型主色',
+    '  seatColor: "#c98a4b",  // [color] 座面颜色',
+    '  legColor: "#8a5a2b",   // [color] 腿颜色',
     '  width: 40,  // [10:1:100] 宽度',
-    '  height: 20  // [5:1:80] 高度',
     '};',
     '2. 定义 function buildModel(p) { ... return g; }，用 p.xxx 读取参数，返回 THREE.Group。',
-    '3. 所有可调尺寸都应进 PARAMS。若用户提到颜色，应提供 color 颜色参数并用 p.color 传给几何函数；' +
-    '需要同色系深色/浅色时用 shade(p.color, 0.7) 派生（f<1 变暗，f>1 变亮）。',
+    '3. 所有可调尺寸都应进 PARAMS。颜色约定：用户要整体配色时提供一个 color 主色参数；' +
+    '当模型有多个部件（如座面/腿、车身/车轮）或用户要求部件不同色时，为每个部件提供独立颜色参数（如 seatColor、legColor）并各自传给对应几何函数；' +
+    '需要同色系深浅变体时用 shade(颜色, 系数) 派生（f<1 变暗，f>1 变亮）。',
     '',
     '## 可用辅助函数（已注入作用域，直接用）',
     '- box(w,h,d,color) 长方体；cylinder(rTop,rBottom,h,color,seg) 圆柱/圆台；sphere(r,color) 球；',
@@ -890,10 +891,16 @@ function setParamValue(code, key, value) {
   }
 
   /* 旧版内置示例（无 color 参数，座面硬编码 0xc98a4b）→ 自动升级到新版默认代码 */
+  /* 仅匹配"未被个人改动过"的历史默认，升级为最新默认；
+   * 用户改过尺寸/颜色的衍生代码不动 */
   function isLegacyDefault(code) {
-    return code.indexOf('seatRadius: 60') >= 0 &&
-      code.indexOf('0xc98a4b') >= 0 &&
+    var v0 = code.indexOf('0xc98a4b') >= 0 &&   /* 最早：座面硬编码色 */
+      code.indexOf('0x8a5a2b') >= 0 &&
       code.indexOf('[color]') < 0;
+    var v1 = code.indexOf('color: "#c98a4b"') >= 0 &&  /* 上一版：单主色 + shade 派生 */
+      code.indexOf('shade(p.color, 0.7)') >= 0 &&
+      code.indexOf('seatColor') < 0;
+    return v0 || v1;
   }
 
   function restore() {
